@@ -1,0 +1,15 @@
+from rest_framework.permissions import BasePermission, SAFE_METHODS
+
+
+class IsAuthorOrReadOnly(BasePermission):
+
+    def has_object_permission(self, request, view, obj):
+        # Anyone can perform safe operations (GET, HEAD, OPTIONS).
+        if request.method in SAFE_METHODS:
+            return True
+
+        # Only the author can perform write operations.
+        return (
+            request.user.is_authenticated
+            and obj.author_id == request.user.id
+        )
