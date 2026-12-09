@@ -6,9 +6,12 @@ from .models import Statement
 from .serializers import StatementSerializer
 from django.shortcuts import get_object_or_404
 from .permissions import IsAuthorOrReadOnly
+from rest_framework.generics import GenericAPIView
 
 
-class StatementListCreateView(APIView):
+class StatementListCreateView(GenericAPIView):
+    queryset = Statement.objects.select_related('author')
+    serializer_class = StatementSerializer
 
     def get_permissions(self):
         if self.request.method == 'GET':
@@ -17,46 +20,42 @@ class StatementListCreateView(APIView):
         return [IsAuthenticated()]
 
     def get(self, request):
-        statements = Statement.objects.select_related('author').all()
+        statements = self.get_queryset()
 
-        serializer = StatementSerializer(statements, many=True)
+        serializer = self.get_serializer(
+            statements,
+            many=True
+        )
 
         return Response(serializer.data)
 
     def post(self, request):
-        serializer = StatementSerializer(data=request.data)
+        serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        statement = serializer.save(author=request.user)
+        serializer.save(author=request.user)
 
         return Response(
-            StatementSerializer(statement).data,
+            serializer.data,
             status=status.HTTP_201_CREATED
         )
 
-class StatementDetailView(APIView):
+class StatementDetailView(GenericAPIView):
+    queryset = Statement.objects.select_related('author')
+    serializer_class = StatementSerializer
     permission_classes = [IsAuthorOrReadOnly]
 
-    def get_object(self, pk):
-        statement = get_object_or_404(
-            Statement.objects.select_related('author'),
-            pk=pk
-        )
-
-        self.check_object_permissions(self.request, statement)
-
-        return statement
-
     def get(self, request, pk):
-        statement = self.get_object(pk)
-        serializer = StatementSerializer(statement)
+        statement = self.get_object()
+
+        serializer = self.get_serializer(statement)
 
         return Response(serializer.data)
 
     def put(self, request, pk):
-        statement = self.get_object(pk)
+        statement = self.get_object()
 
-        serializer = StatementSerializer(
+        serializer = self.get_serializer(
             statement,
             data=request.data
         )
@@ -66,9 +65,9 @@ class StatementDetailView(APIView):
         return Response(serializer.data)
 
     def patch(self, request, pk):
-        statement = self.get_object(pk)
+        statement = self.get_object()
 
-        serializer = StatementSerializer(
+        serializer = self.get_serializer(
             statement,
             data=request.data,
             partial=True
@@ -79,20 +78,24 @@ class StatementDetailView(APIView):
         return Response(serializer.data)
 
     def delete(self, request, pk):
-        statement = self.get_object(pk)
+        statement = self.get_object()
         statement.delete()
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 
-class MyStatementsView(APIView):
+class MyStatementsView(GenericAPIView):
+    serializer_class = StatementSerializer
     permission_classes = [IsAuthenticated]
 
-    def get(self, request):
-        statements = Statement.objects.filter(
-            author=request.user
+    def get_queryset(self):
+        return Statement.objects.filter(
+            author=self.request.user
         )
 
-        serializer = StatementSerializer(
+    def get(self, request):
+        statements = self.get_queryset()
+
+        serializer = self.get_serializer(
             statements,
             many=True
         )
